@@ -14,6 +14,11 @@ export const ERROR_CODES = {
   SERVICE_UNAVAILABLE: "SERVICE_UNAVAILABLE",
   INTERNAL_ERROR: "INTERNAL_ERROR",
   LAST_ADMIN: "LAST_ADMIN",
+  VERSION_CONFLICT: "VERSION_CONFLICT",
+  VARIANT_IN_USE: "VARIANT_IN_USE",
+  FLAG_HAS_ENVIRONMENTS: "FLAG_HAS_ENVIRONMENTS",
+  FLAG_NOT_DELETED: "FLAG_NOT_DELETED",
+  FLAG_ENABLED: "FLAG_ENABLED",
 } as const;
 
 /** Default HTTP status for each code. */
@@ -28,6 +33,11 @@ export const ERROR_STATUS = {
   SERVICE_UNAVAILABLE: 503,
   INTERNAL_ERROR: 500,
   LAST_ADMIN: 409,
+  VERSION_CONFLICT: 409,
+  VARIANT_IN_USE: 409,
+  FLAG_HAS_ENVIRONMENTS: 409,
+  FLAG_NOT_DELETED: 409,
+  FLAG_ENABLED: 409,
 } as const satisfies Record<keyof typeof ERROR_CODES, number>;
 
 /** Safe default message for each code. */
@@ -42,4 +52,9 @@ export const DEFAULT_ERROR_MESSAGES = {
   SERVICE_UNAVAILABLE: "Service is temporarily unavailable.",
   INTERNAL_ERROR: "Something went wrong",
   LAST_ADMIN: "At least one active admin must remain",
+  VERSION_CONFLICT: "This was changed by someone else. Reload and try again.",
+  VARIANT_IN_USE: "Variant is in use",
+  FLAG_HAS_ENVIRONMENTS: "Flag still has environments",
+  FLAG_NOT_DELETED: "Flag must be deleted first",
+  FLAG_ENABLED: "Flag is enabled",
 } as const satisfies Record<keyof typeof ERROR_CODES, string>;

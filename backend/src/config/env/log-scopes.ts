@@ -15,4 +15,6 @@ export const LOG_SCOPES = [
   "entities",
   "users",
   "user-access",
+  "flags",
+  "evaluation",
 ] as const;
