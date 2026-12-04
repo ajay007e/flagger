@@ -17,7 +17,15 @@ export interface UpdateFlagInput {
   updatedBy: number;
 }
 
+export interface FlagScopeClause {
+  projectId?: number;
+  entityId?: number;
+}
+
+export type FlagScope = "all" | FlagScopeClause[];
+
 export interface FlagPageOptions {
+  scope: FlagScope;
   includeDeleted: boolean;
   search?: string;
   skip: number;

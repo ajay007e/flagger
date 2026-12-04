@@ -3,6 +3,7 @@ import type { Permission } from "@/lib/permissions";
 import { grantHas } from "./resolver";
 import { ANY, type AccessGrant, type AccessTarget } from "./types";
 
+import type { FlagScope } from "@/repositories/flag";
 export type IdScope = "all" | number[];
 
 export interface ScopeClause {
@@ -35,6 +36,15 @@ function collect(
   }
 
   return [...ids];
+}
+
+export function flagScope(grants: readonly AccessGrant[]): FlagScope {
+  const where = scopeWhere(
+    grants.map((grant) => ({ ...grant, environmentId: null })),
+    "flag:read",
+  );
+
+  return "OR" in where ? where.OR : "all";
 }
 
 export function scopeIds(

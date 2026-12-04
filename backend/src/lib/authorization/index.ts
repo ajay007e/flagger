@@ -5,6 +5,7 @@ export {
   getOverallCapabilities,
   hasPermission,
   resolveEntityScope,
+  resolveFlagScope,
   resolveScope,
   type AccessChecker,
   type AccessDecision,
@@ -26,6 +27,7 @@ export {
 } from "./rules";
 export {
   entityScopeIds,
+  flagScope,
   isVisible,
   scopeIds,
   scopeWhere,
@@ -34,13 +36,19 @@ export {
   type ScopeClause,
   type ScopeWhere,
 } from "./scope";
+export {
+  assertAllEnvironments,
+  withFlagCapabilities,
+  type FlagRef,
+} from "./flags";
 export { secureRouter } from "./secure-router";
 export type {
   AccessGrant,
   AccessRule,
   AccessTarget,
+  FlagCapabilities,
   ItemCapabilities,
   OverallCapabilities,
   WithCapabilities,
-  ANY,
 } from "./types";
+export { ANY } from "./types";
