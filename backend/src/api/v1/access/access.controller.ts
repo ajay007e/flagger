@@ -2,7 +2,7 @@ import type { Request, Response } from "express";
 
 import { getCurrentUser } from "@/lib/auth";
 
-import { accessService } from "./access.instrumented";
+import * as accessService from "./access.service";
 
 export async function getAvailableAccess(
   _req: Request,

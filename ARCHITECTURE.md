@@ -27,13 +27,13 @@ Built: admin and normal user areas, diagnosis service (`docs/diagnosis.md`), str
   - `exit` (`exitAfterFlush`)
 - `src/app.ts`: builds the Express app and mounts the app middleware in order, then `router`, `notFound` and `errorHandler`.
 - `src/router.ts`: mounted at the root. It serves `GET /` (the API status response) and mounts the versioned API at `/api/v1`.
-- `src/api/v1/<resource>/`: `.router`, `.controller`, `.service`, `.instrumented`, `.validator`, `.types`, `.constants`, `.utils`, exported via `index.ts`. The controller imports the service from `.instrumented`, which wraps it for path logging.
+- `src/api/v1/<resource>/`: `.router`, `.controller`, `.service`, `.validator`, `.types`, `.constants`, `.utils`, exported via `index.ts`. The controller imports the service directly.
 - `src/repositories/<model>/`: all data access (Prisma lives here)
 - `src/lib/`: cross-cutting code. Nothing in `lib/` imports from `@/middleware`.
   - `auth` (`requireAuth`, `requireAdmin`), `session`, `errors` (AppError, error codes)
   - `audit` (writer plus the outage fallback)
   - `diagnosis` (system health state, scheduler, `isDiagnosisExempt`; the guard middleware lives in `middleware/app`)
-  - `logger` (pino logger, request context, `instrument`, redaction)
+  - `logger` (pino logger, request context, `describeFailure`, redaction)
   - `permissions` (the fixed permission list and its helpers)
   - `authorization` (access rules, `secureRouter`, `authorize`, the grant resolver, the scope helpers that turn grants into list filters, the 404-or-403 visibility check, and the capability helpers)
   - `pagination` (page/limit query schema, `getSkipTake`, `toPaginatedData`, the `PaginatedData` types)
@@ -45,7 +45,7 @@ Built: admin and normal user areas, diagnosis service (`docs/diagnosis.md`), str
   - `db/`: `client.ts` (Prisma client, `connectDatabase`, `disconnectDatabase`), `logging.ts` (the Prisma query, warn and error log handlers), `seed.ts` and `seed.constants.ts` (default system settings, environments and roles)
   - `redis/`: `client.ts` (Redis client, lifecycle log listeners, `connectRedis`, `disconnectRedis`)
 - `src/generated/prisma/` is auto-generated. Never edit or read it.
-- Models: `User`, `SystemSetting`, `AuditLog`, `Environment`, `Project`, `Entity`, `Role`, `RolePermission`, `UserAccess` (`prisma/schema.prisma`)
+- Models: `User`, `SystemSetting`, `AuditLog`, `Environment`, `Project`, `Entity`, `Role`, `RolePermission`, `UserAccess`, `Flag`, `FlagVariant`, `FlagEnvironment`, `FlagRule` (`prisma/schema.prisma`)
 
 ## Frontend structure
 
@@ -158,9 +158,9 @@ Built: admin and normal user areas, diagnosis service (`docs/diagnosis.md`), str
 
 - **App logs are separate from the audit log.** Audit answers who changed what (DB, permanent). The logger answers what the system did, in order (JSON to stdout in production, pretty console in dev, no log file). The logger imports only `config/env`, so it keeps working when the DB and Redis are down.
 - **One log shape for every line:** `level, time, service, env, scope, event, msg, requestId, traceId, meta, data, err`. `event` is a fixed dotted name for filtering, `msg` is the readable sentence, `meta` holds `userId`, `sessionVersion` and `userType`, and `data` holds the event values (primitives and arrays of primitives only). Absent fields are omitted, never `null`.
-- **Log everything, structured, always on.** Request start/finish/aborted and service start/end are `info`, SQL text is `trace`. Slow queries are `warn` and `error` at `LOG_SLOW_QUERY_WARN_MS` and `LOG_SLOW_QUERY_ERROR_MS`. Each request ends with a summary in `request.finish` (`queryCount`, `dbTimeMs`, `services`). Controllers are not logged: the request summary and the service lines cover them.
+- **Log at the edges, structured, always on.** Request start, finish and aborted are `info`, SQL text is `trace`. Slow queries are `warn` and `error` at `LOG_SLOW_QUERY_WARN_MS` and `LOG_SLOW_QUERY_ERROR_MS`. Each request ends with a summary in `request.finish` (`queryCount`, `dbTimeMs`). Controllers and services are not logged.
 - **Log events, never values.** Never log passwords, hashes, cookies, session ids, tokens, the setup key, request or response bodies, SQL params or emails. Redaction is central (`lib/logger/redact.ts`), and errors are reduced to type, message, code and stack frames (Prisma messages are replaced by their code).
-- **Each failure is logged once, at the boundary.** The error handler logs `request.error`. Services and controllers throw and do not log errors. Services log only decision snapshots (ids, booleans, counts) at branches that change the outcome, and `error` for invariant violations. Auth and authorization denials log their reason (`auth.denied`, `authorization.denied`, `authorization.hidden`), with `meta.userId` where the user is known.
+- **Each failure is logged once, at the boundary.** The error handler logs `request.error`. Services and controllers throw and do not log errors. Services log only `error` for invariant violations. Auth and authorization denials log their reason (`auth.denied`, `auth.*.rejected`, `authorization.denied`, `authorization.hidden`), with `meta.userId` where the user is known.
 - **`requestId` ties everything together.** It is the same id in log lines, `audit_logs.request_id`, the `x-request-id` header and the `requestId` field of every error body. A client-supplied id is accepted only if it matches `^[A-Za-z0-9_-]{8,36}$`, and `x-trace-id` only if it matches `^[A-Za-z0-9_-]{8,64}$`. Health cycles and `guardedJob` runs get their own `traceId` and no `requestId`.
 - **Production logging is stdout only, synchronous JSON, no transport.** The platform's collector owns retention (target: 30 days, admin-only read) and the app cannot rewrite it.
 
@@ -215,7 +215,6 @@ Built: admin and normal user areas, diagnosis service (`docs/diagnosis.md`), str
 - `console` is a lint error in the backend. Only the env boot error (`config/env/env.ts`) and `config/db/seed.ts` are exempt. Use `getLogger(scope)`.
 - A new log scope must be added to `LOG_SCOPES` in `config/env/log-scopes.ts`. It feeds both the `LogScope` type and the validation of the `LOG_SCOPES` variable. Setting `LOG_SCOPES` in `.env` limits every scope that is not listed to `warn` and above.
 - `data` accepts primitives and arrays of primitives only. Never pass user strings, bodies or objects.
-- `instrument` wraps the exported functions of a service module and logs only top-level number and boolean arguments. Helpers inside a service file are not wrapped, so give them a decision snapshot line if they matter.
 - `asyncHandler` takes async handlers only, so a synchronous handler stays outside it. It only records the route and forwards a rejected promise to the error handler. `getMe` is async (it loads capabilities) and goes through it.
 - Middleware that runs before the error handler (`asyncHandler`, `validate*`, `requireAuth`, `authorize`, `requireSetupKey`) calls `recordRoute`. Express resets `baseUrl` before the error handler runs, so without it error lines show a partial route. `authorize` calls it itself, because the `requireAuth` that `secureRouter` mounts runs at `router.use` level, where `req.route` is not set yet.
 - While `DOWN`, the guard marks its 503s and `request.finish` logs them at `warn`, so an outage doesn't create an error line per request.
@@ -265,8 +264,8 @@ Built: admin and normal user areas, diagnosis service (`docs/diagnosis.md`), str
 ## Current state
 
 - Done: auth (setup, login, logout, `requireAuth`/`requireAdmin`, forced password change), audit logging, health check (DB + Redis), diagnosis service (backend core, wiring, audit fallback, frontend gate, manual test matrix), backend logging (see `docs/logging.md`), shared UI kit, app shell, account menu, profile modal (untested)
-- Backend refactor (in progress, reducing over-engineering): server entry split into `src/process/`, `app.ts` reduced to a list of mounts (cors and session gate extracted, root route moved into `router.ts`), middleware grouped into `app/` and `route/`, request id and diagnosis guard moved out of `lib/`, `asyncHandler` simplified and its controller logs removed, diagnosis scheduler now stopped on shutdown. Config reviewed: env schema simplified with built-in zod validators and env-only constants inlined, seed data moved to `config/db/seed.constants.ts`, `LOG_SCOPES` moved to `config/env/log-scopes.ts`, Prisma log handlers moved to `config/db/logging.ts`, connect functions no longer rewrap errors. Still to review: `request-logger`, `lib/authorization` exports, the `.instrumented` wrappers, the audit fallback chain, whether the `LOG_SCOPES` filter in `getLogger` is used, and `allowPublicKeyRetrieval` in production.
-- Logging: logger core, request context, service path logging, DB and Redis logging, boundary logging for errors, validation and auth, diagnosis, audit fallback and process logging, and the `no-console` lint rule. Error responses carry `requestId`, but the frontend does not show it yet, and there is no frontend error reporting.
+- Backend refactor (in progress, reducing over-engineering): server entry split into `src/process/`, `app.ts` reduced to a list of mounts (cors and session gate extracted, root route moved into `router.ts`), middleware grouped into `app/` and `route/`, request id and diagnosis guard moved out of `lib/`, `asyncHandler` simplified and its controller logs removed, diagnosis scheduler now stopped on shutdown. Service instrumentation removed (the `.instrumented` wrappers, the `instrument` helper, the `services` counter and the service decision logging). Config reviewed: env schema simplified with built-in zod validators and env-only constants inlined, seed data moved to `config/db/seed.constants.ts`, `LOG_SCOPES` moved to `config/env/log-scopes.ts`, Prisma log handlers moved to `config/db/logging.ts`, connect functions no longer rewrap errors. Still to review: `request-logger`, `lib/authorization` exports, the audit fallback chain, whether the `LOG_SCOPES` filter in `getLogger` is used, and `allowPublicKeyRetrieval` in production.
+- Logging: logger core, request context, DB and Redis logging, boundary logging for errors, validation and auth, diagnosis, audit fallback and process logging, and the `no-console` lint rule. Error responses carry `requestId`, but the frontend does not show it yet, and there is no frontend error reporting.
 - Catalog (backend): environments, projects and entities have admin CRUD with soft delete, restore and audit logging. Environments also support reorder. Projects have `GET /projects/:id`. The project and entity lists are paginated (`page`, `limit`, `includeDeleted`). The seed creates `dev`, `staging` and `production`. Reads are filtered by the user's scope (R6), and writes are admin-only.
 - Catalog (frontend): admin screens for environments, projects and entities (see Admin routes), built on the shared `resource-list` kit. The project and entity screens read the paginated responses and show a `Pager`, and the project page uses `GET /projects/:id`. The toolbar only has "Show deleted" so far; search and filters are not built for these screens.
 - Roles (backend): permission list, `roles` and `role_permissions` tables, the seeded Viewer, Editor, Approver and Auditor roles (R1), and the admin-only `GET /access/roles` list. Role CRUD is not built yet.
@@ -284,24 +283,4 @@ Built: admin and normal user areas, diagnosis service (`docs/diagnosis.md`), str
 
 1. Verify the overflow fixes, Profile modal, and the catalog and users screens (including the new form controls, the access form and the state screens)
 2. Search and filters in the resource toolbar for the other screens (client-side for environments, server-side for projects and entities)
-3. Epic 4: the frontend for capabilities (R8, second part), so the UI hides actions the user cannot perform
-4. Show `requestId` in frontend error toasts and in the error state, and later add frontend error reporting
-
-## New resource checklist
-
-Backend:
-
-1. Prisma model + migration, and a repository
-2. `api/v1/<resource>/` module with its router built on `secureRouter` and a rule declared on every route (`adminOnlyOn` or `adminOnlyHidden` for admin-only routes that address one row)
-3. `capabilities` on read responses through the shared helper
-4. A paginated list built on `lib/pagination` if the table can grow
-5. Register in `api/v1/index.ts` (nested resources: mount under the parent router, with `mergeParams: true`)
-6. Audit calls, and a scope in `LOG_SCOPES` (`config/env/log-scopes.ts`)
-7. `<resource>.instrumented.ts` wrapping the service (the controller imports from it), with decision snapshot lines at outcome-changing branches
-
-Frontend:
-
-1. `feature/<resource>/` with the list built on `ResourceList` / `ResourceRow`, and a `Pager` plus a `*_PAGE_SIZE` constant for paginated lists
-2. The matching `app/admin/<resource>/page.tsx`, with a not-found or no-access state if it reads a single resource
-3. A nav entry in `ADMIN_NAV_ITEMS`
-4. Any new API error code added to the frontend `ERROR_CODES`
+3.

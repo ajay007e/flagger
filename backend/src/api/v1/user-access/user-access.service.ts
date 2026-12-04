@@ -8,7 +8,6 @@ import {
   type RequestMeta,
 } from "@/lib/audit";
 import { AppError, ERROR_CODES } from "@/lib/errors";
-import { getLogger } from "@/lib/logger";
 import { entityRepository } from "@/repositories/entity";
 import { environmentRepository } from "@/repositories/environment";
 import { projectRepository } from "@/repositories/project";
@@ -32,14 +31,7 @@ import type {
 } from "./user-access.types";
 import { groupByAssignment } from "./user-access.utils";
 
-const log = getLogger("user-access");
-
-function missing(resource: string, id: number): never {
-  log.info(
-    `access.${resource}.missing`,
-    `Access request refused because no active ${resource} matches`,
-    { data: { id } },
-  );
+function missing(resource: string): never {
   throw new AppError(
     ERROR_CODES.NOT_FOUND,
     `${resource.charAt(0).toUpperCase()}${resource.slice(1)} not found`,
@@ -83,12 +75,7 @@ function audit(
   });
 }
 
-function missingAssignment(assignmentId: string): never {
-  log.info(
-    "access.assignment.missing",
-    "Access request refused because no active assignment matches",
-    { data: { assignmentIdLength: assignmentId.length } },
-  );
+function missingAssignment(): never {
   throw new AppError(ERROR_CODES.NOT_FOUND, "Assignment not found");
 }
 
@@ -104,14 +91,14 @@ async function assertTargets(
   const role = await roleRepository.findActiveById(tx, input.roleId);
 
   if (!role) {
-    return missing("role", input.roleId);
+    return missing("role");
   }
 
   if (input.projectId !== null) {
     const project = await projectRepository.findActiveById(tx, input.projectId);
 
     if (!project) {
-      return missing("project", input.projectId);
+      return missing("project");
     }
   }
 
@@ -123,7 +110,7 @@ async function assertTargets(
     );
 
     if (!entity) {
-      return missing("entity", entityId);
+      return missing("entity");
     }
   }
 
@@ -134,7 +121,7 @@ async function assertTargets(
     );
 
     if (!environment) {
-      return missing("environment", environmentId);
+      return missing("environment");
     }
   }
 }
@@ -150,11 +137,6 @@ async function assertNotDuplicate(
   const duplicate = await userAccessRepository.findActiveDuplicate(tx, input);
 
   if (duplicate) {
-    log.info(
-      "access.duplicate.refused",
-      "Access request refused because an identical assignment already exists",
-      { data: { userId: input.userId, existingRowId: duplicate.id } },
-    );
     throw new AppError(ERROR_CODES.CONFLICT, "Access already assigned");
   }
 }
@@ -170,21 +152,10 @@ export function assignAccess(
     const target = await userRepository.findById(tx, userId);
 
     if (!target) {
-      return missing("user", userId);
+      return missing("user");
     }
 
     if (target.type !== "user" || !target.isActive) {
-      log.info(
-        "access.user.refused",
-        "Access assignment refused because the target is not an active user of type user",
-        {
-          data: {
-            userId,
-            isAdmin: target.type === "admin",
-            isActive: target.isActive,
-          },
-        },
-      );
       throw new AppError(
         ERROR_CODES.VALIDATION_ERROR,
         "userId: access can only be assigned to active users of type user",
@@ -200,7 +171,7 @@ export function assignAccess(
       );
 
       if (!environment) {
-        return missing("environment", environmentId);
+        return missing("environment");
       }
     }
 
@@ -237,17 +208,6 @@ export function assignAccess(
       }
     }
 
-    log.info("access.assigned", "Access assigned", {
-      data: {
-        userId,
-        roleId: input.roleId,
-        rowCount: rows.length,
-        scopedToProject: input.projectId !== null,
-        entityCount: input.entityIds.length,
-        environmentCount: input.environmentIds.length,
-      },
-    });
-
     return groupByAssignment(rows)[0];
   });
 }
@@ -258,7 +218,7 @@ export async function listUserAccess(
   const target = await userRepository.findById(prisma, userId);
 
   if (!target) {
-    return missing("user", userId);
+    return missing("user");
   }
 
   const rows = await userAccessRepository.findActiveByUserId(prisma, userId);
@@ -282,7 +242,7 @@ export function updateAccess(
     );
 
     if (rows.length === 0) {
-      return missingAssignment(assignmentId);
+      return missingAssignment();
     }
 
     const current = groupByAssignment(rows)[0];
@@ -291,11 +251,6 @@ export function updateAccess(
     const environmentIds = input.environmentIds ?? current.environmentIds;
 
     if (entityIds.length > 0 && current.projectId === null) {
-      log.info(
-        "access.update.refused",
-        "Access update refused because entities need an assignment with a project",
-        { data: { userId, entityCount: entityIds.length } },
-      );
       throw new AppError(
         ERROR_CODES.VALIDATION_ERROR,
         "entityIds: requires an assignment with a project",
@@ -325,9 +280,6 @@ export function updateAccess(
       rows.map((row) => comboKey(row.entityId, row.environmentId)),
     );
     const result: UserAccess[] = [];
-    let removedCount = 0;
-    let addedCount = 0;
-    let roleChangedCount = 0;
 
     for (const row of rows) {
       if (!desired.has(comboKey(row.entityId, row.environmentId))) {
@@ -336,7 +288,6 @@ export function updateAccess(
           before: rowShape(row),
           after: null,
         });
-        removedCount += 1;
         continue;
       }
 
@@ -367,7 +318,6 @@ export function updateAccess(
             after: rowShape(updated),
           },
         );
-        roleChangedCount += 1;
         result.push(updated);
         continue;
       }
@@ -400,14 +350,9 @@ export function updateAccess(
           before: null,
           after: rowShape(row),
         });
-        addedCount += 1;
         result.push(row);
       }
     }
-
-    log.info("access.updated", "Access updated", {
-      data: { userId, addedCount, removedCount, roleChangedCount },
-    });
 
     return groupByAssignment(result)[0];
   });
@@ -427,7 +372,7 @@ export function revokeAccess(
     );
 
     if (rows.length === 0) {
-      return missingAssignment(assignmentId);
+      return missingAssignment();
     }
 
     for (const row of rows) {
@@ -437,9 +382,5 @@ export function revokeAccess(
         after: null,
       });
     }
-
-    log.info("access.revoked", "Access revoked", {
-      data: { userId, rowCount: rows.length },
-    });
   });
 }

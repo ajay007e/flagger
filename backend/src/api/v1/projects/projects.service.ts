@@ -88,16 +88,6 @@ export function createProject(
     const reserved = await projectRepository.findByKey(tx, input.key);
 
     if (reserved) {
-      log.info(
-        "project.key.reserved",
-        "Project create refused because the key is already reserved",
-        {
-          data: {
-            projectId: reserved.id,
-            reservedByDeleted: reserved.deletedAt !== null,
-          },
-        },
-      );
       throw new AppError(ERROR_CODES.CONFLICT, "Project key already in use");
     }
 
@@ -124,11 +114,6 @@ export function updateProject(
     const before = await projectRepository.findActiveById(tx, id);
 
     if (!before) {
-      log.info(
-        "project.lookup.missing",
-        "Project operation refused because no active project matches",
-        { data: { projectId: id } },
-      );
       throw new AppError(ERROR_CODES.NOT_FOUND, "Project not found");
     }
 
@@ -155,11 +140,6 @@ export function deleteProject(
     const before = await projectRepository.findActiveById(tx, id);
 
     if (!before) {
-      log.info(
-        "project.lookup.missing",
-        "Project operation refused because no active project matches",
-        { data: { projectId: id } },
-      );
       throw new AppError(ERROR_CODES.NOT_FOUND, "Project not found");
     }
 
@@ -181,17 +161,6 @@ export function restoreProject(
     const before = await projectRepository.findAnyById(tx, id);
 
     if (!before || !before.deletedAt) {
-      log.info(
-        "project.restore.refused",
-        "Project restore refused because it was not found or is not deleted",
-        {
-          data: {
-            projectId: id,
-            found: Boolean(before),
-            deleted: Boolean(before?.deletedAt),
-          },
-        },
-      );
       throw new AppError(ERROR_CODES.NOT_FOUND, "Deleted project not found");
     }
 
@@ -231,11 +200,6 @@ export async function getProject(
   }
 
   if (!project) {
-    log.info(
-      "project.lookup.missing",
-      "Project lookup refused because no visible project matches",
-      { data: { projectId: id, inScope: visible } },
-    );
     throw new AppError(ERROR_CODES.NOT_FOUND, "Project not found");
   }
 
