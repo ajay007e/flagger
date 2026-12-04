@@ -207,6 +207,8 @@ Built: admin and normal user areas, diagnosis service (`docs/diagnosis.md`), str
 - `config/db/seed.ts` imports `lib/permissions` by relative path, like its `./seed.constants` import.
 - Env defaults (port 4000, slow query 500 and 2000 ms) are written inline in the schema in `config/env/env.ts`, next to the setting they belong to. `LOG_SYNC` uses `z.stringbool()`, so `1`, `0`, `yes` and `no` are also accepted.
 - `flag_environments.default_variant_id` and `off_variant_id`, and `flag_rules.serve_variant_id`, only reference `flag_variants.id`. No constraint stops them pointing at a variant of another flag, so the flag services must check that every referenced variant belongs to the same flag.
+- `flagRepository.purge` deletes only the flag. Flag environments must be removed first (`flagEnvironmentRepository.remove`, which cascades to their rules), because `flag_environments.flag_id` is `Restrict`. The service checks `flagEnvironmentRepository.countByFlag` and answers 409 instead of letting the foreign key error through. Variants cascade with the flag.
+- `flagRuleRepository.replaceSet` runs several statements, so the service must pass a transaction client and call `flagEnvironmentRepository.lockById` first. It deletes and recreates every rule of a flag environment, so rule ids change on each save and `position` is rewritten as 0..n-1.
 
 ### Logging
 

@@ -9,13 +9,6 @@ import type {
   UserStatus,
 } from "./user.types";
 
-/**
- * The only place that reads or writes the `users` table. Callers (auth.service,
- * users.service, ...) never call `prisma.user.*` directly, so this table has
- * exactly one place to add soft-delete filtering, scoping, or auditing rules to
- * later.
- */
-
 export function findByEmail(
   client: DbClient,
   email: string,
@@ -31,7 +24,6 @@ export function findById(client: DbClient, id: number): Promise<User | null> {
   });
 }
 
-/** True if at least one active, non-deleted admin exists. Used to gate first-admin setup. */
 export async function hasActiveAdmin(client: DbClient): Promise<boolean> {
   const admin = await client.user.findFirst({
     where: { type: "admin", isActive: true, deletedAt: null },
