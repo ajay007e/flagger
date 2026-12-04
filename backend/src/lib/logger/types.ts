@@ -16,7 +16,6 @@ export interface LogMeta {
 export interface RequestCounters {
   queryCount: number;
   dbTimeMs: number;
-  services: string[];
 }
 
 export interface LogContext {

@@ -6,7 +6,6 @@ import {
   type RequestMeta,
 } from "@/lib/audit";
 import { AppError, ERROR_CODES } from "@/lib/errors";
-import { getLogger } from "@/lib/logger";
 import { UserListItem, userRepository, type User } from "@/repositories/user";
 
 import { USER_ACTIONS } from "./users.constants";
@@ -24,8 +23,6 @@ import {
   type PaginatedData,
 } from "@/lib/pagination";
 import { assertNotLastAdmin, generateTemporaryPassword } from "./users.utils";
-
-const log = getLogger("users");
 
 function toSnapshot(user: User): UserSnapshot {
   return {
@@ -54,16 +51,6 @@ export async function createUser(
     );
 
     if (existing) {
-      log.warn(
-        "users.create.rejected",
-        "User creation refused because the email is already in use",
-        {
-          data: {
-            reason: "email_taken",
-            existingDeleted: existing.deletedAt !== null,
-          },
-        },
-      );
       throw new AppError(ERROR_CODES.CONFLICT, "Email already in use");
     }
 
@@ -119,11 +106,6 @@ export function updateUser(
     const before = await userRepository.findById(tx, id);
 
     if (!before) {
-      log.info(
-        "users.lookup.missing",
-        "User update refused because no active or disabled user matches",
-        { data: { userId: id } },
-      );
       throw new AppError(ERROR_CODES.NOT_FOUND, "User not found");
     }
 
@@ -169,11 +151,6 @@ function setActive(
     const before = await userRepository.findById(tx, id);
 
     if (!before) {
-      log.info(
-        "users.lookup.missing",
-        "User status change refused because no active or disabled user matches",
-        { data: { userId: id } },
-      );
       throw new AppError(ERROR_CODES.NOT_FOUND, "User not found");
     }
 
@@ -230,11 +207,6 @@ export async function resetPassword(
     const before = await userRepository.findById(tx, id);
 
     if (!before) {
-      log.info(
-        "users.lookup.missing",
-        "Password reset refused because no active or disabled user matches",
-        { data: { userId: id } },
-      );
       throw new AppError(ERROR_CODES.NOT_FOUND, "User not found");
     }
 
@@ -270,11 +242,6 @@ export function deleteUser(
     const before = await userRepository.findById(tx, id);
 
     if (!before) {
-      log.info(
-        "users.lookup.missing",
-        "User delete refused because no active or disabled user matches",
-        { data: { userId: id } },
-      );
       throw new AppError(ERROR_CODES.NOT_FOUND, "User not found");
     }
 
@@ -308,17 +275,6 @@ export function restoreUser(
     const before = await userRepository.findAnyById(tx, id);
 
     if (!before || !before.deletedAt) {
-      log.info(
-        "users.restore.refused",
-        "User restore refused because it was not found or is not deleted",
-        {
-          data: {
-            userId: id,
-            found: Boolean(before),
-            deleted: Boolean(before?.deletedAt),
-          },
-        },
-      );
       throw new AppError(ERROR_CODES.NOT_FOUND, "Deleted user not found");
     }
 

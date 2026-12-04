@@ -65,11 +65,6 @@ async function assertProjectActive(
   projectId: number,
 ): Promise<void> {
   if (!(await projectRepository.findActiveById(tx, projectId))) {
-    log.info(
-      "entity.parent.inactive",
-      "Entity operation refused because the parent project is missing or deleted",
-      { data: { projectId, projectActive: false } },
-    );
     throw new AppError(ERROR_CODES.NOT_FOUND, "Project not found");
   }
 }
@@ -82,11 +77,6 @@ export async function listEntities(
   const scope = await resolveEntityScope(user, "flag:read", projectId);
 
   if (scope !== "all" && scope.length === 0) {
-    log.info(
-      "entity.scope.empty",
-      "Entity list refused because no assignment covers the project",
-      { data: { projectId } },
-    );
     throw new AppError(ERROR_CODES.NOT_FOUND, "Project not found");
   }
 
@@ -123,17 +113,6 @@ export function createEntity(
     const reserved = await entityRepository.findByKey(tx, projectId, input.key);
 
     if (reserved) {
-      log.info(
-        "entity.key.reserved",
-        "Entity create refused because the key is already reserved in the project",
-        {
-          data: {
-            projectId,
-            entityId: reserved.id,
-            reservedByDeleted: reserved.deletedAt !== null,
-          },
-        },
-      );
       throw new AppError(
         ERROR_CODES.CONFLICT,
         "Entity key already in use in this project",
@@ -167,11 +146,6 @@ export function updateEntity(
     const before = await entityRepository.findActiveById(tx, projectId, id);
 
     if (!before) {
-      log.info(
-        "entity.lookup.missing",
-        "Entity operation refused because no active entity matches",
-        { data: { projectId, entityId: id } },
-      );
       throw new AppError(ERROR_CODES.NOT_FOUND, "Entity not found");
     }
 
@@ -201,11 +175,6 @@ export function deleteEntity(
     const before = await entityRepository.findActiveById(tx, projectId, id);
 
     if (!before) {
-      log.info(
-        "entity.lookup.missing",
-        "Entity operation refused because no active entity matches",
-        { data: { projectId, entityId: id } },
-      );
       throw new AppError(ERROR_CODES.NOT_FOUND, "Entity not found");
     }
 
@@ -230,18 +199,6 @@ export function restoreEntity(
     const before = await entityRepository.findAnyById(tx, projectId, id);
 
     if (!before || !before.deletedAt) {
-      log.info(
-        "entity.restore.refused",
-        "Entity restore refused because it was not found or is not deleted",
-        {
-          data: {
-            projectId,
-            entityId: id,
-            found: Boolean(before),
-            deleted: Boolean(before?.deletedAt),
-          },
-        },
-      );
       throw new AppError(ERROR_CODES.NOT_FOUND, "Deleted entity not found");
     }
 

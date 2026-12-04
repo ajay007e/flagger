@@ -27,9 +27,6 @@ import type {
 
 const log = getLogger("auth");
 
-// Computed once at startup (a real bcrypt hash, not a hardcoded literal) so a
-// login attempt for an email that doesn't exist still pays the same bcrypt.compare
-// cost as one that does, and response time can't be used to enumerate accounts.
 const DUMMY_PASSWORD_HASH = bcrypt.hashSync(
   "dummy-password-for-timing-parity",
   BCRYPT_COST,
@@ -50,12 +47,6 @@ function toLoginResult(user: User): LoginResult {
   };
 }
 
-/**
- * Creates the first admin. Only reachable while no active admin exists (the
- * router also requires the setup key, see auth.utils.ts). The existence check
- * and the insert run in one transaction, so two simultaneous calls cannot both
- * succeed.
- */
 export async function setupAdmin(
   input: SetupAdminInput,
   request: RequestMeta,
@@ -67,8 +58,6 @@ export async function setupAdmin(
         "Admin setup refused because an active admin already exists",
         { data: { reason: "admin_exists" } },
       );
-      // Same response as an unknown route: the endpoint gives no sign that an
-      // admin already exists.
       throw new AppError(ERROR_CODES.NOT_FOUND);
     }
 
@@ -111,11 +100,6 @@ export async function setupAdmin(
   });
 }
 
-/**
- * Verifies email and password. Wrong email, wrong password, and a disabled or
- * deleted account all reject with the exact same error, so nothing about the
- * response (message, status, or timing) reveals which case occurred.
- */
 export async function login(
   input: LoginInput,
   request: RequestMeta,
@@ -126,8 +110,6 @@ export async function login(
     setLogMeta({ userId: user.id });
   }
 
-  // Always compare against *some* hash — the user's real one if they exist,
-  // otherwise the dummy — so this line runs the same bcrypt work either way.
   const passwordMatches = await bcrypt.compare(
     input.password,
     user?.password ?? DUMMY_PASSWORD_HASH,
@@ -148,9 +130,6 @@ export async function login(
       resourceType: "user",
       resourceId: user ? String(user.id) : null,
       outcome: OUTCOMES.FAILURE,
-      // The attempted email, never the password. If a real user was found,
-      // resourceId above already identifies them, so this is only useful for
-      // the "no matching account" case.
       metadata: user ? undefined : { attemptedEmail: input.email },
       request,
     });
@@ -176,15 +155,6 @@ export async function login(
   return result;
 }
 
-/**
- * Changes the caller's own password: verifies the current one, rejects a new
- * one that resolves to the same hash (the schema already rejects an identical
- * string; this catches it authoritatively), stores the new hash, clears
- * mustChangePassword, and bumps sessionVersion. The bumped version logs this
- * user out on every *other* device on their next request; the controller is
- * responsible for re-establishing the session on *this* device with the new
- * version, using the sessionVersion returned here.
- */
 export async function changePassword(
   userId: number,
   input: ChangePasswordInput,
@@ -198,8 +168,6 @@ export async function changePassword(
       "Password change rejected because the user no longer exists",
       { data: { reason: "user_missing" } },
     );
-    // Their session was valid a moment ago (requireAuth already checked), but
-    // the row is gone now — treat it the same as any other invalid session.
     throw new AppError(ERROR_CODES.SESSION_EXPIRED);
   }
 
@@ -246,12 +214,6 @@ export async function changePassword(
     sessionVersion,
     updatedBy: user.id,
   });
-
-  log.info(
-    "auth.password.changed",
-    "Password changed and session version bumped",
-    { data: { sessionVersion } },
-  );
 
   await writeAuditLog(prisma, {
     actorType: ACTOR_TYPES.USER,

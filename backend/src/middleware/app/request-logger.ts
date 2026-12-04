@@ -74,7 +74,6 @@ export function requestLogger(
               bodyKeys: resolveBodyKeys(req),
               queryCount: context.counters.queryCount,
               dbTimeMs: Math.round(context.counters.dbTimeMs),
-              services: [...new Set(context.counters.services)],
             },
           },
         );

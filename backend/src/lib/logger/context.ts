@@ -12,7 +12,7 @@ export function createLogContext(
     requestId,
     traceId,
     meta: {},
-    counters: { queryCount: 0, dbTimeMs: 0, services: [] },
+    counters: { queryCount: 0, dbTimeMs: 0 },
   };
 }
 
