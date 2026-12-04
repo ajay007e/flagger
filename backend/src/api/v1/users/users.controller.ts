@@ -3,7 +3,7 @@ import type { Request, Response } from "express";
 import { getRequestMeta } from "@/lib/audit";
 import { getCurrentUser } from "@/lib/auth";
 
-import { usersService } from "./users.instrumented";
+import * as usersService from "./users.service";
 import type {
   CreateUserInput,
   ListUsersQuery,

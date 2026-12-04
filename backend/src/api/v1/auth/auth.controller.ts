@@ -17,7 +17,7 @@ import {
 } from "@/lib/session";
 
 import { AUTH_ACTIONS } from "./auth.constants";
-import { authService } from "./auth.instrumented";
+import * as authService from "./auth.service";
 import type {
   ChangePasswordInput,
   LoginInput,

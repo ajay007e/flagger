@@ -3,7 +3,7 @@ import type { Request, Response } from "express";
 import { getRequestMeta } from "@/lib/audit";
 import { getCurrentUser } from "@/lib/auth";
 
-import { userAccessService } from "./user-access.instrumented";
+import * as userAccessService from "./user-access.service";
 import type { AssignAccessInput, UpdateAccessInput } from "./user-access.types";
 
 const userIdOf = (req: Request): number => Number(req.params.userId);
