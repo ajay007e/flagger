@@ -71,3 +71,21 @@ Setup: admin A, user U with the Viewer role on project 1 limited to `dev`, and a
 | User with `mustChangePassword`: `GET /auth/me` | every capability false                                                                                |
 
 Enforcement: as U, `PATCH /projects/1` still returns 403, whatever the capabilities say.
+
+## Flag helpers
+
+No flag routes exist yet, so call the helpers from a throwaway probe.
+Setup: entity E in project 1. Flag F has `dev` and `staging` rows. Flag G has none.
+
+| User and state                                      | Expected                                                                   |
+| --------------------------------------------------- | -------------------------------------------------------------------------- |
+| Admin, live F                                       | all true except `canRestore`, `canPurge`                                   |
+| Viewer on project 1, `dev`                          | F and G listed, all capabilities false                                     |
+| Editor on project 1, `dev`, live F                  | `canUpdate`, `canCreateVariant` true; `canDelete`, `canEditVariants` false |
+| Same user: assert `flag:update` on F                | 403 `FORBIDDEN`                                                            |
+| Editor with `dev` and `staging` assignments, live F | `canDelete`, `canEditVariants` true                                        |
+| Editor on project 1, `dev`, live G                  | `canDelete`, `canEditVariants` true                                        |
+| Editor, all environments, deleted F                 | `canRestore` true, `canPurge` false                                        |
+| Editor, all environments, deleted G                 | `canRestore`, `canPurge` true                                              |
+| Viewer on another entity only                       | list for E is empty, `total` 0                                             |
+| No assignment, or Auditor only                      | list is empty, `total` 0                                                   |

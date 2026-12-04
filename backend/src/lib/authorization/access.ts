@@ -1,10 +1,17 @@
 import { prisma } from "@/config/db";
 import type { Permission } from "@/lib/permissions";
 import { userAccessRepository } from "@/repositories/user-access";
+import type { FlagScope } from "@/repositories/flag";
 
 import { hasAnywhere, isAllowed, ruleAllows } from "./resolver";
 import { adminOnly, requires } from "./rules";
-import { entityScopeIds, isVisible, scopeIds, type IdScope } from "./scope";
+import {
+  entityScopeIds,
+  flagScope,
+  isVisible,
+  scopeIds,
+  type IdScope,
+} from "./scope";
 import type {
   AccessGrant,
   AccessRule,
@@ -111,4 +118,10 @@ export async function resolveEntityScope(
   if (user.type === "admin") return "all";
 
   return entityScopeIds(await loadGrants(user), permission, projectId);
+}
+
+export async function resolveFlagScope(user: AccessUser): Promise<FlagScope> {
+  if (user.type === "admin") return "all";
+
+  return flagScope(await loadGrants(user));
 }

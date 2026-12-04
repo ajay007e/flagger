@@ -44,3 +44,9 @@ export interface OverallCapabilities {
   canApproveFlags: boolean;
   canReadAudit: boolean;
 }
+
+export interface FlagCapabilities extends ItemCapabilities {
+  canPurge: boolean;
+  canCreateVariant: boolean;
+  canEditVariants: boolean;
+}

@@ -4,9 +4,22 @@ import type { DbClient } from "../types";
 import type {
   CreateFlagInput,
   Flag,
+  FlagScope,
   FlagPageOptions,
   UpdateFlagInput,
 } from "./flag.types";
+
+function scopeFilter(scope: FlagScope): Prisma.FlagWhereInput {
+  if (scope === "all") return {};
+
+  // An empty OR matches no rows.
+  return {
+    OR: scope.map(({ projectId, entityId }) => ({
+      entityId,
+      ...(projectId !== undefined && { entity: { projectId } }),
+    })),
+  };
+}
 
 export async function findPage(
   client: DbClient,
@@ -15,6 +28,7 @@ export async function findPage(
 ): Promise<{ items: Flag[]; total: number }> {
   const where: Prisma.FlagWhereInput = {
     entityId,
+    AND: [scopeFilter(options.scope)],
     ...(options.includeDeleted ? {} : { deletedAt: null }),
     ...(options.search
       ? {

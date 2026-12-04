@@ -67,3 +67,12 @@ export async function lockById(client: DbClient, id: number): Promise<void> {
 export function countByFlag(client: DbClient, flagId: number): Promise<number> {
   return client.flagEnvironment.count({ where: { flagId } });
 }
+
+export function findByFlags(
+  client: DbClient,
+  flagIds: readonly number[],
+): Promise<FlagEnvironment[]> {
+  return client.flagEnvironment.findMany({
+    where: { flagId: { in: [...flagIds] } },
+  });
+}
