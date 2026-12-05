@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { paginationQuerySchema } from "@/lib/pagination";
+
 import {
   FLAG_DESCRIPTION_MAX_LENGTH,
   FLAG_KEY_MAX_LENGTH,
@@ -97,4 +99,25 @@ export const createFlagSchema = z.discriminatedUnion("type", [
 export const flagCollectionParamsSchema = z.object({
   projectId: z.coerce.number().int().positive(),
   entityId: z.coerce.number().int().positive(),
+});
+
+export const flagParamsSchema = flagCollectionParamsSchema.extend({
+  flagId: z.coerce.number().int().positive(),
+});
+
+export const listFlagsQuerySchema = paginationQuerySchema.extend({
+  search: z
+    .string()
+    .trim()
+    .max(
+      FLAG_NAME_MAX_LENGTH,
+      `must be at most ${FLAG_NAME_MAX_LENGTH} characters`,
+    )
+    .optional()
+    .transform((value) => value || undefined),
+  type: z.enum(["boolean", "string", "number", "json"]).optional(),
+  includeDeleted: z
+    .enum(["true", "false"])
+    .optional()
+    .transform((value) => value === "true"),
 });

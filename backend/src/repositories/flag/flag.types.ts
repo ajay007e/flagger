@@ -28,6 +28,7 @@ export interface FlagPageOptions {
   scope: FlagScope;
   includeDeleted: boolean;
   search?: string;
+  type?: Flag["type"];
   skip: number;
   take: number;
 }
