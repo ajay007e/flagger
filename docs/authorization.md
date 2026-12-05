@@ -89,3 +89,19 @@ Setup: entity E in project 1. Flag F has `dev` and `staging` rows. Flag G has no
 | Editor, all environments, deleted G                 | `canRestore`, `canPurge` true                                              |
 | Viewer on another entity only                       | list for E is empty, `total` 0                                             |
 | No assignment, or Auditor only                      | list is empty, `total` 0                                                   |
+
+## Create flag
+
+`POST /projects/{p}/entities/{e}/flags`
+
+| User and request                             | Expected               |
+| -------------------------------------------- | ---------------------- |
+| Editor, unscoped                             | 201                    |
+| Editor on project 1, entity E, `dev` only    | 201                    |
+| Viewer on project 1                          | 403                    |
+| No assignment                                | 404                    |
+| Admin: project 1 with an entity of project 2 | 404 `Entity not found` |
+| Editor on project 1: same crafted URL        | 404 `Entity not found` |
+| Editor limited to entity E: another entity   | 404                    |
+| Repeated key, including a soft-deleted flag  | 409                    |
+| Boolean with `variants`, or others with 1    | 400                    |
