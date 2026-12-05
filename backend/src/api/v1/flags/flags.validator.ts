@@ -121,3 +121,13 @@ export const listFlagsQuerySchema = paginationQuerySchema.extend({
     .optional()
     .transform((value) => value === "true"),
 });
+
+// strictObject: `type`, `key` and unknown fields are validation errors.
+export const updateFlagSchema = z
+  .strictObject({
+    name: name.optional(),
+    description: description.optional(),
+  })
+  .refine((data) => Object.keys(data).length > 0, {
+    message: "at least one field is required",
+  });

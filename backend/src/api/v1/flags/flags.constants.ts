@@ -14,4 +14,7 @@ export const BOOLEAN_VARIANTS = [
 ] as const;
 
 export const FLAG_RESOURCE_TYPE = "flag";
-export const FLAG_ACTIONS = { CREATED: "flag.created" } as const;
+export const FLAG_ACTIONS = {
+  CREATED: "flag.created",
+  UPDATED: "flag.updated",
+} as const;
