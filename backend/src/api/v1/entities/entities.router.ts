@@ -6,6 +6,7 @@ import {
   validateQuery,
 } from "@/middleware";
 
+import { flagsRouter } from "../flags";
 import {
   deleteEntity,
   getEntities,
@@ -67,3 +68,5 @@ secure.post(
   validateParams(entityParamsSchema),
   asyncHandler(postRestoreEntity),
 );
+
+secure.router.use("/:entityId/flags", flagsRouter);
