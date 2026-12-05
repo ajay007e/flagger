@@ -125,3 +125,26 @@ export async function resolveFlagScope(user: AccessUser): Promise<FlagScope> {
 
   return flagScope(await loadGrants(user));
 }
+
+export interface PermissionScope {
+  projects: IdScope;
+  environments: IdScope;
+  entities(projectId: number): IdScope;
+}
+
+export async function resolvePermissionScope(
+  user: AccessUser,
+  permission: Permission,
+): Promise<PermissionScope> {
+  if (user.type === "admin") {
+    return { projects: "all", environments: "all", entities: () => "all" };
+  }
+
+  const grants = await loadGrants(user);
+
+  return {
+    projects: scopeIds(grants, permission, "projectId"),
+    environments: scopeIds(grants, permission, "environmentId"),
+    entities: (projectId) => entityScopeIds(grants, permission, projectId),
+  };
+}

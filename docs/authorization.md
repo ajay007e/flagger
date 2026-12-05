@@ -157,3 +157,19 @@ Flag F has `dev` and `production` rows (insert them by hand for now). Flag G has
 | `PATCH` a deleted flag                             | 404                         |
 | Admin: another project's entity in the URL         | 404                         |
 | Each successful delete or restore                  | one audit row, before/after |
+
+## Available access by permission
+
+`GET /access/available?permission=flag:create`
+
+| User and request                                | Expected                                       |
+| ----------------------------------------------- | ---------------------------------------------- |
+| Editor on project A, all entities               | project A only, with all its active entities   |
+| Editor on project A, entity E, `dev`            | project A with E only, `dev` only              |
+| Viewer on project B and Editor on project A     | project A only                                 |
+| Viewer only                                     | empty `projects` and `environments`            |
+| Admin                                           | all active projects, environments and entities |
+| `permission=nope`, or `permission=`             | 400                                            |
+| No `permission` parameter                       | same response as before, no `entities` field   |
+| Editor: `GET /auth/me`                          | `canCreateFlags` true                          |
+| Same user with `mustChangePassword`: `/auth/me` | `canCreateFlags` false                         |

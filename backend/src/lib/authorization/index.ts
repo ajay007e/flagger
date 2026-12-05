@@ -6,6 +6,8 @@ export {
   hasPermission,
   resolveEntityScope,
   resolveFlagScope,
+  resolvePermissionScope,
+  type PermissionScope,
   resolveScope,
   type AccessChecker,
   type AccessDecision,
