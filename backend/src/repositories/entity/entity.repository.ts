@@ -111,3 +111,13 @@ export function restore(
     data: { deletedAt: null, updatedBy },
   });
 }
+
+export function findActiveByProjects(
+  client: DbClient,
+  projectIds: readonly number[],
+): Promise<Entity[]> {
+  return client.entity.findMany({
+    where: { projectId: { in: [...projectIds] }, deletedAt: null },
+    orderBy: [{ name: "asc" }, { id: "asc" }],
+  });
+}
