@@ -1,4 +1,7 @@
-import type { FlagEnvironmentModel } from "@/generated/prisma/models";
+import type {
+  EnvironmentModel,
+  FlagEnvironmentModel,
+} from "@/generated/prisma/models";
 
 export type FlagEnvironment = FlagEnvironmentModel;
 
@@ -16,3 +19,7 @@ export interface UpdateFlagEnvironmentInput {
   offVariantId?: number;
   version?: number;
 }
+
+export type FlagEnvironmentWithEnvironment = FlagEnvironment & {
+  environment: Pick<EnvironmentModel, "key" | "name">;
+};

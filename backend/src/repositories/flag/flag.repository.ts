@@ -30,6 +30,7 @@ export async function findPage(
     entityId,
     AND: [scopeFilter(options.scope)],
     ...(options.includeDeleted ? {} : { deletedAt: null }),
+    ...(options.type ? { type: options.type } : {}),
     ...(options.search
       ? {
           OR: [

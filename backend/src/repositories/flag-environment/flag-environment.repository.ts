@@ -2,6 +2,7 @@ import type { DbClient } from "../types";
 import type {
   CreateFlagEnvironmentInput,
   FlagEnvironment,
+  FlagEnvironmentWithEnvironment,
   UpdateFlagEnvironmentInput,
 } from "./flag-environment.types";
 
@@ -74,5 +75,16 @@ export function findByFlags(
 ): Promise<FlagEnvironment[]> {
   return client.flagEnvironment.findMany({
     where: { flagId: { in: [...flagIds] } },
+  });
+}
+
+export function findByFlagWithEnvironment(
+  client: DbClient,
+  flagId: number,
+): Promise<FlagEnvironmentWithEnvironment[]> {
+  return client.flagEnvironment.findMany({
+    where: { flagId, environment: { deletedAt: null } },
+    include: { environment: { select: { key: true, name: true } } },
+    orderBy: [{ environment: { sortOrder: "asc" } }, { environmentId: "asc" }],
   });
 }

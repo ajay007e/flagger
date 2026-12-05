@@ -105,3 +105,21 @@ Setup: entity E in project 1. Flag F has `dev` and `staging` rows. Flag G has no
 | Editor limited to entity E: another entity   | 404                    |
 | Repeated key, including a soft-deleted flag  | 409                    |
 | Boolean with `variants`, or others with 1    | 400                    |
+
+## List and read flags
+
+`GET /projects/{p}/entities/{e}/flags` and `GET .../flags/{f}`
+
+| User and request                                    | Expected                         |
+| --------------------------------------------------- | -------------------------------- |
+| Viewer limited to entity E: list E                  | 200, flags of E only             |
+| Same user: list or read in another entity           | 404                              |
+| No assignment, or Auditor only                      | 404                              |
+| Admin: another project's entity in the URL          | 404                              |
+| Admin: flag id of another entity                    | 404                              |
+| Anyone: read a deleted flag                         | 404                              |
+| Viewer: list with `includeDeleted=true`             | 200, deleted flags left out      |
+| Editor: list with `includeDeleted=true`             | 200, deleted flags included      |
+| `search` matching a key or a name, plus `type`      | matching flags, correct `total`  |
+| `limit=101`, unknown `type`, or non-numeric flag id | 400                              |
+| Read a new flag                                     | variants, `environments` is `[]` |
