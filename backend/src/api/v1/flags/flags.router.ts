@@ -6,12 +6,13 @@ import {
   validateQuery,
 } from "@/middleware";
 
-import { getFlag, getFlags, postFlag } from "./flags.controller";
+import { getFlag, getFlags, postFlag, patchFlag } from "./flags.controller";
 import {
   createFlagSchema,
   flagCollectionParamsSchema,
   flagParamsSchema,
   listFlagsQuerySchema,
+  updateFlagSchema,
 } from "./flags.validator";
 
 const secure = secureRouter({ mergeParams: true });
@@ -42,4 +43,16 @@ secure.get(
   scoped,
   validateParams(flagParamsSchema),
   asyncHandler(getFlag),
+);
+
+secure.patch(
+  "/:flagId",
+  requires("flag:update", (req) => ({
+    projectId: Number(req.params.projectId),
+    entityId: Number(req.params.entityId),
+    environmentId: ANY,
+  })),
+  validateParams(flagParamsSchema),
+  validateBody(updateFlagSchema),
+  asyncHandler(patchFlag),
 );

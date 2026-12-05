@@ -32,6 +32,7 @@ import type {
   FlagListItem,
   FlagWithVariants,
   ListFlagsQuery,
+  UpdateFlagBody,
 } from "./flags.types";
 import {
   buildVariants,
@@ -169,4 +170,55 @@ export async function getFlag(
   ]);
 
   return { ...item, variants, environments: rows.map(toEnvironmentSummary) };
+}
+
+export function updateFlag(
+  projectId: number,
+  entityId: number,
+  flagId: number,
+  body: UpdateFlagBody,
+  actorId: number,
+  request: RequestMeta,
+): Promise<FlagWithVariants> {
+  return prisma.$transaction(async (tx) => {
+    const found =
+      (await projectRepository.findActiveById(tx, projectId)) &&
+      (await entityRepository.findActiveById(tx, projectId, entityId));
+    const flag = found
+      ? await flagRepository.findById(tx, entityId, flagId)
+      : null;
+
+    if (!flag || flag.deletedAt) throw new AppError(ERROR_CODES.NOT_FOUND);
+
+    const variants = await flagVariantRepository.findByFlag(tx, flag.id);
+    const before = { ...flag, variants };
+
+    const unchanged =
+      (body.name === undefined || body.name === flag.name) &&
+      (body.description === undefined || body.description === flag.description);
+
+    if (unchanged) return before;
+
+    const updated = await flagRepository.update(tx, flag.id, {
+      ...body,
+      updatedBy: actorId,
+    });
+    const after = { ...updated, variants };
+
+    await writeAuditLog(tx, {
+      actorType: ACTOR_TYPES.USER,
+      actorId,
+      action: FLAG_ACTIONS.UPDATED,
+      resourceType: FLAG_RESOURCE_TYPE,
+      resourceId: String(flag.id),
+      projectId,
+      entityId,
+      outcome: OUTCOMES.SUCCESS,
+      before: flagAuditShape(before),
+      after: flagAuditShape(after),
+      request,
+    });
+
+    return after;
+  });
 }

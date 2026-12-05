@@ -7,7 +7,11 @@ import type {
   FlagVariant,
 } from "@/repositories/flag-variant";
 
-import type { createFlagSchema, listFlagsQuerySchema } from "./flags.validator";
+import type {
+  createFlagSchema,
+  listFlagsQuerySchema,
+  updateFlagSchema,
+} from "./flags.validator";
 
 export type CreateFlagBody = z.infer<typeof createFlagSchema>;
 export type VariantDraft = Pick<CreateFlagVariantInput, "key" | "value">;
@@ -30,3 +34,5 @@ export type FlagDetail = FlagListItem & {
   variants: FlagVariant[];
   environments: FlagEnvironmentSummary[];
 };
+
+export type UpdateFlagBody = z.infer<typeof updateFlagSchema>;

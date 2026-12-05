@@ -123,3 +123,18 @@ Setup: entity E in project 1. Flag F has `dev` and `staging` rows. Flag G has no
 | `search` matching a key or a name, plus `type`      | matching flags, correct `total`  |
 | `limit=101`, unknown `type`, or non-numeric flag id | 400                              |
 | Read a new flag                                     | variants, `environments` is `[]` |
+
+## Update flag
+
+`PATCH /projects/{p}/entities/{e}/flags/{f}`
+
+| User and request                                  | Expected                    |
+| ------------------------------------------------- | --------------------------- |
+| Editor on entity E, `dev` only: change `name`     | 200, one `flag.updated` row |
+| Same values again, or `description: ""` when null | 200, no audit row           |
+| Body with `type`, `key` or an unknown field       | 400                         |
+| Empty body `{}`                                   | 400                         |
+| Viewer on project 1                               | 403                         |
+| No assignment                                     | 404                         |
+| Deleted flag, or flag id of another entity        | 404                         |
+| Admin: another project's entity in the URL        | 404                         |
