@@ -17,4 +17,6 @@ export const FLAG_RESOURCE_TYPE = "flag";
 export const FLAG_ACTIONS = {
   CREATED: "flag.created",
   UPDATED: "flag.updated",
+  DELETED: "flag.deleted",
+  RESTORED: "flag.restored",
 } as const;

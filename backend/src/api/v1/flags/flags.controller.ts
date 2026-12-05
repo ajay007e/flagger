@@ -56,3 +56,30 @@ export async function patchFlag(req: Request, res: Response): Promise<void> {
 
   res.json({ success: true, data });
 }
+
+export async function deleteFlag(req: Request, res: Response): Promise<void> {
+  await flagsService.deleteFlag(
+    Number(req.params.projectId),
+    Number(req.params.entityId),
+    Number(req.params.flagId),
+    getCurrentUser(res),
+    getRequestMeta(req, res),
+  );
+
+  res.json({ success: true, message: "Flag deleted" });
+}
+
+export async function postRestoreFlag(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  const data = await flagsService.restoreFlag(
+    Number(req.params.projectId),
+    Number(req.params.entityId),
+    Number(req.params.flagId),
+    getCurrentUser(res),
+    getRequestMeta(req, res),
+  );
+
+  res.json({ success: true, data, message: "Flag restored" });
+}

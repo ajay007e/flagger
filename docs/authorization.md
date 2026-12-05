@@ -138,3 +138,22 @@ Setup: entity E in project 1. Flag F has `dev` and `staging` rows. Flag G has no
 | No assignment                                     | 404                         |
 | Deleted flag, or flag id of another entity        | 404                         |
 | Admin: another project's entity in the URL        | 404                         |
+
+## Delete and restore flag
+
+`DELETE /projects/{p}/entities/{e}/flags/{f}` and `POST .../flags/{f}/restore`
+
+Flag F has `dev` and `production` rows (insert them by hand for now). Flag G has none.
+
+| User and request                                   | Expected                    |
+| -------------------------------------------------- | --------------------------- |
+| Editor on entity E, `dev` only: delete F           | 403, F unchanged            |
+| Same user: delete G, then restore G                | 200, 200                    |
+| Editor, all environments: delete F, then restore F | 200, 200, rows unchanged    |
+| `dev`-only editor: restore deleted F               | 403                         |
+| Viewer on project 1                                | 403                         |
+| No assignment                                      | 404                         |
+| Delete a deleted flag, or restore a live one       | 404                         |
+| `PATCH` a deleted flag                             | 404                         |
+| Admin: another project's entity in the URL         | 404                         |
+| Each successful delete or restore                  | one audit row, before/after |
