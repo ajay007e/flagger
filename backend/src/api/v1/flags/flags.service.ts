@@ -12,6 +12,7 @@ import {
   resolveFlagScope,
   withFlagCapabilities,
   type AccessUser,
+  assertAllEnvironments,
 } from "@/lib/authorization";
 import { AppError, ERROR_CODES } from "@/lib/errors";
 import {
@@ -20,10 +21,11 @@ import {
   type PaginatedData,
 } from "@/lib/pagination";
 import { entityRepository } from "@/repositories/entity";
-import { flagRepository } from "@/repositories/flag";
+import { flagRepository, type Flag } from "@/repositories/flag";
 import { flagEnvironmentRepository } from "@/repositories/flag-environment";
 import { flagVariantRepository } from "@/repositories/flag-variant";
 import { projectRepository } from "@/repositories/project";
+import type { DbClient } from "@/repositories/types";
 
 import { FLAG_ACTIONS, FLAG_RESOURCE_TYPE } from "./flags.constants";
 import type {
@@ -221,4 +223,101 @@ export function updateFlag(
 
     return after;
   });
+}
+
+async function findFlagInState(
+  client: DbClient,
+  projectId: number,
+  entityId: number,
+  flagId: number,
+  deleted: boolean,
+): Promise<Flag> {
+  const found =
+    (await projectRepository.findActiveById(client, projectId)) &&
+    (await entityRepository.findActiveById(client, projectId, entityId));
+  const flag = found
+    ? await flagRepository.findById(client, entityId, flagId)
+    : null;
+
+  if (!flag || (flag.deletedAt !== null) !== deleted) {
+    throw new AppError(ERROR_CODES.NOT_FOUND);
+  }
+
+  return flag;
+}
+
+// Soft delete and restore leave environment rows and rules untouched.
+async function setFlagDeleted(
+  projectId: number,
+  entityId: number,
+  flagId: number,
+  deleted: boolean,
+  user: AccessUser,
+  request: RequestMeta,
+): Promise<FlagWithVariants> {
+  // 404 comes before the environment check, which only ever answers 403.
+  const flag = await findFlagInState(
+    prisma,
+    projectId,
+    entityId,
+    flagId,
+    !deleted,
+  );
+
+  await assertAllEnvironments(user, "flag:delete", {
+    id: flag.id,
+    entityId,
+    projectId,
+  });
+
+  return prisma.$transaction(async (tx) => {
+    const current = await findFlagInState(
+      tx,
+      projectId,
+      entityId,
+      flagId,
+      !deleted,
+    );
+    const variants = await flagVariantRepository.findByFlag(tx, current.id);
+    const changed = deleted
+      ? await flagRepository.softDelete(tx, current.id, user.id)
+      : await flagRepository.restore(tx, current.id, user.id);
+    const after = { ...changed, variants };
+
+    await writeAuditLog(tx, {
+      actorType: ACTOR_TYPES.USER,
+      actorId: user.id,
+      action: deleted ? FLAG_ACTIONS.DELETED : FLAG_ACTIONS.RESTORED,
+      resourceType: FLAG_RESOURCE_TYPE,
+      resourceId: String(current.id),
+      projectId,
+      entityId,
+      outcome: OUTCOMES.SUCCESS,
+      before: flagAuditShape({ ...current, variants }),
+      after: flagAuditShape(after),
+      request,
+    });
+
+    return after;
+  });
+}
+
+export async function deleteFlag(
+  projectId: number,
+  entityId: number,
+  flagId: number,
+  user: AccessUser,
+  request: RequestMeta,
+): Promise<void> {
+  await setFlagDeleted(projectId, entityId, flagId, true, user, request);
+}
+
+export function restoreFlag(
+  projectId: number,
+  entityId: number,
+  flagId: number,
+  user: AccessUser,
+  request: RequestMeta,
+): Promise<FlagWithVariants> {
+  return setFlagDeleted(projectId, entityId, flagId, false, user, request);
 }

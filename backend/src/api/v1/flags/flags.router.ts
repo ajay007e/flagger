@@ -6,7 +6,14 @@ import {
   validateQuery,
 } from "@/middleware";
 
-import { getFlag, getFlags, postFlag, patchFlag } from "./flags.controller";
+import {
+  getFlag,
+  getFlags,
+  postFlag,
+  patchFlag,
+  deleteFlag,
+  postRestoreFlag,
+} from "./flags.controller";
 import {
   createFlagSchema,
   flagCollectionParamsSchema,
@@ -55,4 +62,23 @@ secure.patch(
   validateParams(flagParamsSchema),
   validateBody(updateFlagSchema),
   asyncHandler(patchFlag),
+);
+
+const onFlagDelete = requires("flag:delete", (req) => ({
+  projectId: Number(req.params.projectId),
+  entityId: Number(req.params.entityId),
+  environmentId: ANY,
+}));
+
+secure.delete(
+  "/:flagId",
+  onFlagDelete,
+  validateParams(flagParamsSchema),
+  asyncHandler(deleteFlag),
+);
+secure.post(
+  "/:flagId/restore",
+  onFlagDelete,
+  validateParams(flagParamsSchema),
+  asyncHandler(postRestoreFlag),
 );
